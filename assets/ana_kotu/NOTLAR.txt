@@ -1,0 +1,5 @@
+ANA KOTU - KARANLIK AURA (v5: altinda zemin aurasi)
+
+Kare: 150x176 px (zemin aurasi ve isinlar icin buyudu). Zemin halkasinin merkezi y=148.
+8 kare bekleme dongusu, oneri 110 ms/kare.
+on/ sag/ sol/ : uc yon (sol = sag in aynasi).
