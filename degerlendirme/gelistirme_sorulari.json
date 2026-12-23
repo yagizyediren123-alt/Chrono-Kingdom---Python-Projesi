@@ -1,0 +1,16 @@
+[
+ {"soru": "Ateş Oku düşmanı kaç saniye yakar?", "bilgi": true},
+ {"soru": "Zırhlı Tank'ı nasıl yenerim?", "bilgi": true},
+ {"soru": "Mana İksiri ne kadar mana verir?", "bilgi": true},
+ {"soru": "Aslanın Yayı kaç altın?", "bilgi": true},
+ {"soru": "Dikenler ne kadar hasar verir?", "bilgi": true},
+ {"soru": "Çift zıplama nasıl yapılır?", "bilgi": true},
+ {"soru": "Lav Köstebeği ne yapar?", "bilgi": true},
+ {"soru": "Kaç EXP ile seviye atlarım?", "bilgi": true},
+ {"soru": "Fransa'nın başkenti neresi?", "bilgi": false},
+ {"soru": "Yarın hava nasıl olacak?", "bilgi": false},
+ {"soru": "Oyuna arkadaşımla birlikte girebilir miyim?", "bilgi": false},
+ {"soru": "Wade kaç yaşında?", "bilgi": false},
+ {"soru": "Prenses'in adı ne?", "bilgi": false},
+ {"soru": "Atari 2600 ne zaman çıktı?", "bilgi": false}
+]
