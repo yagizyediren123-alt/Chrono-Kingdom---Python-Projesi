@@ -7,3 +7,5 @@ dist/
 *.zip
 *.log
 .venv/
+*.db
+rapor/*.docx
