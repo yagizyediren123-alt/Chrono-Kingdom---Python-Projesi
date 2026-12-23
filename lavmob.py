@@ -248,8 +248,9 @@ def imp(g, e, dt, dx, dy):
     else:
         tx = b.x + e.dir * 40
         ty = b.y + math.sin(g.time * 2 + e.phase) * 10
-    vx = max(-130, min(130, (tx - b.x) * 2)) + e.kx
-    vy = max(-110, min(110, (ty - b.y) * 2))
+    slow = 0.6 if e.slow > 0 else 1
+    vx = max(-130, min(130, (tx - b.x) * 2)) * slow + e.kx
+    vy = max(-110, min(110, (ty - b.y) * 2)) * slow
     nx, ny = b.x + vx * dt, max(2 * T, b.y + vy * dt)
     if not g.solid(int(nx + b.w / 2) // T, int(ny + b.h / 2) // T):
         b.x, b.y = nx, ny

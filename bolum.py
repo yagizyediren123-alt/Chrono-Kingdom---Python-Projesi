@@ -25,10 +25,10 @@ def boss_level():
             "gate_x": gate, "boss": (ex - 11, GROUND - 1), "exit_x": ex}
 
 
-def make_level(n):
+def make_level(n, tohum=None):
     if n == BOSS_LEVEL:
         return boss_level()
-    rnd = random.Random(n * 7919)
+    rnd = random.Random(n * 7919 if tohum is None else tohum)
     lw = min(250, 70 + 30 * n)
     boss = n == BOSS_LEVEL
     lava = n > BOSS_LEVEL

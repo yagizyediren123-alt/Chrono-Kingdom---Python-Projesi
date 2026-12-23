@@ -14,7 +14,7 @@ class Proj:
 
 class Mob:
     def init_status(s):
-        s.burn = s.poison = s.dot = s.frozen = s.flash = s.stun = 0.0
+        s.burn = s.poison = s.dot = s.frozen = s.flash = s.stun = s.slow = 0.0
         s.chill = 0
 
 

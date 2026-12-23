@@ -13,6 +13,8 @@ W, H = 960, 540
 FLOOR = 412
 SHOP_X, SHOP_Y = 304, 250
 MX, EXIT_X, DROP_X = SHOP_X + 52, 904, 200
+KX, BEKCI = 650, "Eski Zaman Bekçisi"
+SELAM = "Ben Chronos'tan önceki bekçiyim. Oyunu bilirim: sor, Wade."
 ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "market_oda")
 
 
@@ -106,6 +108,10 @@ class Camp:
         s.room, s.rms = room_frames(s.lava), 0.11 if s.lava else 0.12
         s.shop = {"idle": shop_frames("idle", 8), "talk": shop_frames("talk", 6)}
         s.icons = g.item_icons
+        s.kristal = [pygame.image.load(os.path.join(os.path.dirname(ASSETS), "chronos_sahne", f"kristal_suzulme_{i}.png")).convert_alpha()
+                     for i in range(1, 13)]
+        s.soru, s.adim, s.sayfa = "", "yaz", []
+        s.kaynak = ""
         s.wrapped = [wrap(g.f_m, txt) for _, txt in FIRST]
 
     def items(s):
@@ -127,6 +133,8 @@ class Camp:
     def near(s):
         if abs(s.wx - MX) < 110:
             return "merchant"
+        if abs(s.wx - KX) < 90:
+            return "bekci"
         if s.wx > EXIT_X - 90:
             return "exit"
         return None
@@ -142,6 +150,11 @@ class Camp:
             else:
                 s.line, s.n = 0, 0.0
                 s.go("talk")
+        elif w == "bekci":
+            s.face = 1 if KX > s.wx else -1
+            s.soru, s.adim = "", "yaz"
+            s.go("sor")
+            g.ses("crystal")
         elif w == "exit":
             s.go("leave")
             g.ses("door")
@@ -158,8 +171,47 @@ class Camp:
             s.greet = "Hoş geldin, Wade. Seç bakalım."
             s.go("shop")
 
+    def goster(s, r):
+        rows = wrap(s.g.f_m, r["yanit"])
+        s.sayfa = [rows[i:i + 3] for i in range(0, len(rows), 3)]
+        s.kaynak = {"model": "Yerel model + bilgi tabanı", "denetim": "Bilgi tabanından alıntı", "esik": "Bilgi tabanında yok",
+                    "cevrimdisi": "Ollama kapalı: bilgi tabanından alıntı"}[r["yol"]]
+        s.adim, s.n = "yanit", 0.0
+
+    def ileri(s):
+        top = sum(len(x) + 1 for x in s.sayfa[0])
+        if s.n < top:
+            s.n = top
+        elif len(s.sayfa) > 1:
+            s.sayfa, s.n = s.sayfa[1:], 0.0
+        else:
+            s.soru, s.adim = "", "yaz"
+
+    def sor_handle(s, ev):
+        g = s.g
+        if ev.type == pygame.TEXTINPUT and s.adim == "yaz" and s.pt > 0.1 and len(s.soru) < 60:
+            s.soru += ev.text
+        elif ev.type == pygame.KEYDOWN:
+            if ev.key == pygame.K_ESCAPE:
+                g.bekci.no += 1
+                s.go("free")
+                g.ses("tick")
+            elif s.adim == "yaz":
+                if ev.key == pygame.K_BACKSPACE:
+                    s.soru = s.soru[:-1]
+                elif ev.key in (pygame.K_RETURN, pygame.K_KP_ENTER) and s.soru.strip():
+                    g.bekci.sor(s.soru.strip())
+                    s.adim, s.bekle = "bekle", s.t
+                    g.ses("select")
+            elif s.adim == "yanit" and ev.key in (pygame.K_SPACE, pygame.K_RETURN, pygame.K_KP_ENTER):
+                s.pt = 0.0
+                s.ileri()
+
     def handle(s, ev):
         g = s.g
+        if s.mode == "sor":
+            s.sor_handle(ev)
+            return
         if ev.type == pygame.KEYDOWN:
             k = ev.key
             if s.mode == "talk":
@@ -231,6 +283,11 @@ class Camp:
             s.n = min(len(FIRST[s.line][1]), s.n + 42 * dt)
             if int(s.n) // 2 > n0 // 2:
                 g.ses("blip")
+        elif s.mode == "sor":
+            if s.adim == "bekle" and g.bekci.sonuc:
+                s.goster(g.bekci.sonuc)
+            elif s.adim == "yanit":
+                s.n += 42 * dt
         elif s.mode == "leave":
             s.face, s.moving = 1, True
             s.wx += 140 * dt
@@ -239,6 +296,22 @@ class Camp:
                     g.state, g.burn_t = "burn", 0.0
                 else:
                     g.load_level(g.level + 1)
+
+    def sor_ciz(s, surf):
+        g = s.g
+        renk = (120, 220, 255)
+        if s.adim == "yanit":
+            dialog_box(g, surf, BEKCI, s.sayfa[0], s.n, sum(len(x) + 1 for x in s.sayfa[0]), s.t, renk, False)
+            alt = f"{s.kaynak}    Space: Devam    ESC: Kapat"
+        elif s.adim == "bekle":
+            dialog_box(g, surf, BEKCI, ["Zamanın içine bakıyorum" + "." * (int(s.t * 3) % 4)], 999, 9999, s.t, renk, False)
+            alt = "Oyun beklemez: ESC ile çıkabilirsin."
+        else:
+            dialog_box(g, surf, BEKCI, wrap(g.f_m, SELAM)[:1] + ["> " + s.soru + ("_" if int(s.t * 2) % 2 else "")], 999, 9999, s.t, renk, False)
+            alt = "Sorunu yaz    Enter: Sor    ESC: Kapat    Örnek: Chronos nasıl yenilir?"
+        img = g.f_s.render(alt, True, (150, 150, 170))
+        surf.blit(img, (W // 2 - img.get_width() // 2, H - 34))
+
     def draw(s, surf):
         g = s.g
         surf.blit(s.room[int(s.t / s.rms) % len(s.room)], (0, 0))
@@ -248,6 +321,8 @@ class Camp:
         talking = s.mode == "talk" and FIRST[s.line][0] == "Satıcı" and s.n < len(FIRST[s.line][1])
         surf.blit(s.shop["talk"][int(s.t * 7) % 6] if talking else s.shop["idle"][int(s.t * 6) % 8], (SHOP_X, SHOP_Y))
         surf.blit(sh, (0, 0))
+        kr = s.kristal[int(s.t * 8) % 12]
+        surf.blit(kr, (KX - kr.get_width() // 2, FLOOR - 20 - kr.get_height() + int(4 * math.sin(s.t * 2))))
         if s.wy < FLOOR:
             g.anim(surf, g.dive, "dusus", s.t, 12, True, s.face, s.wx, s.wy)
         else:
@@ -255,9 +330,9 @@ class Camp:
         if s.mode == "free":
             w = s.near()
             if w:
-                txt = {"merchant": "[E] Alışveriş" if g.met else "[E] Konuş", "exit": f"[E] Bölüm {g.level + 1}'e ilerle"}[w]
+                txt = {"merchant": "[E] Alışveriş" if g.met else "[E] Konuş", "bekci": "[E] Soru Sor", "exit": f"[E] Bölüm {g.level + 1}'e ilerle"}[w]
                 img = g.f_m.render(txt, True, (255, 230, 160))
-                x = (MX if w == "merchant" else EXIT_X - 60) - img.get_width() // 2
+                x = {"merchant": MX, "bekci": KX}.get(w, EXIT_X - 60) - img.get_width() // 2
                 y = 160 + int(3 * math.sin(s.t * 4))
                 pygame.draw.rect(surf, (14, 12, 24), (x - 10, y - 6, img.get_width() + 20, img.get_height() + 12))
                 pygame.draw.rect(surf, GOLD[1], (x - 10, y - 6, img.get_width() + 20, img.get_height() + 12), 2)
@@ -269,6 +344,8 @@ class Camp:
         if s.mode == "talk":
             name = FIRST[s.line][0]
             dialog_box(g, surf, name, s.wrapped[s.line], s.n, len(FIRST[s.line][1]), s.t, SELL if name == "Satıcı" else (120, 200, 255), name == "Wade")
+        elif s.mode == "sor":
+            s.sor_ciz(surf)
         elif s.mode == "shop":
             s.draw_shop(surf)
         fade = 0.0

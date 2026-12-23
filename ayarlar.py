@@ -2,6 +2,7 @@ import lavmob
 
 W, H, T, FPS = 960, 540, 32, 60
 GRAV, MAXFALL = 1900, 950
+RUN, JUMP, DJUMP, ACC_GROUND, ACC_AIR = 270, 680, 600, 20, 12
 LH, GROUND, LAST_LEVEL, BOSS_LEVEL = 17, 13, 10, 5
 TITLE, SUBTITLE, HERO = "CHRONO KINGDOM", "Krallığın Kalbi", "Wade Chrono Santess"
 WEAPONS = {"basic": (5, (235, 235, 245), "Kılıç", "sword"), "red": (10, (230, 50, 50), "Kırmızı Kılıç", "sword"),
@@ -14,6 +15,7 @@ RIDERS, RIDER_DMG, RIDER_SPD = 4, 20, 560
 ARROWS = {"normal": ("Normal Ok", (235, 235, 235)), "fire": ("Ateş Oku", (255, 120, 40)), "ice": ("Buz Oku", (140, 220, 255)),
           "poison": ("Zehir Oku", (120, 220, 70)), "elec": ("Elektrik Oku", (255, 240, 90))}
 ENEMY_HP = 20
+SLOW_T, SLOW_K = 2.0, 0.6
 ENEMY_HPS = {"g": 200, "l": 200, "d": 80}
 REWARD = {"g": 60, "l": 60, "d": 40}
 GOLD_REWARD = {"g": 40, "l": 40, "d": 30}

@@ -2,6 +2,7 @@ import math
 import os
 import random
 import sys
+import time
 
 import pygame
 
@@ -27,6 +28,9 @@ from bolum import make_level
 from fizik import Body, Fizik
 from oyuncu import Player
 from varliklar import Boss, Enemy, Mob, Proj
+from bekci import Bekci
+from kayit import Kayit
+from zorluk import ZorlukAjani
 
 PAL = {"K": (20, 16, 36), "H": (176, 80, 40), "h": (232, 140, 72), "S": (252, 200, 160), "s": (204, 136, 104),
        "E": (24, 24, 72), "B": (16, 104, 232), "b": (8, 56, 160), "W": (248, 248, 248), "L": (140, 80, 32),
@@ -179,7 +183,9 @@ def font(size, bold=False):
 
 
 class Game(Fizik):
-    def __init__(s):
+    def __init__(s, oyuncu=None):
+        s.bekci, s.zorluk, s.kayit = Bekci(), ZorlukAjani(), Kayit(oyuncu)
+        s.level, s.deaths, s.lv_time, s.frames = 0, 0, 0.0, 0
         pygame.mixer.pre_init(44100, -16, 2, 256)
         pygame.init()
         s.audio = Audio()
@@ -282,9 +288,14 @@ class Game(Fizik):
 
     def new_game(s):
         s.p, s.met = Player(), False
+        s.zorluk.sifirla()
+        s.level = 0
         s.load_level(1)
 
     def load_level(s, n):
+        oneri = s.zorluk.karar()
+        if n != s.level:
+            s.deaths, s.lv_time, s.frames = 0, 0.0, 0
         L = make_level(n)
         s.level, s.grid, s.lw = n, L["grid"], L["lw"]
         s.lava = n > BOSS_LEVEL
@@ -293,7 +304,7 @@ class Game(Fizik):
         s.exit_x, s.exit_t = L.get("exit_x") or s.lw - 1, None
         s.enemies = [Enemy(*e) for e in s.spawns]
         for e in s.enemies:
-            e.hp = e.maxhp = int(e.maxhp * (1 + 0.12 * max(0, n - BOSS_LEVEL)))
+            e.hp = e.maxhp = int(e.maxhp * (1 + 0.12 * max(0, n - BOSS_LEVEL)) * s.zorluk.deger)
         s.chests = [[cx * T + T // 2, cy * T + T, False] for cx, cy in L["chests"]]
         s.plates = [[px * T + T // 2, py * T + T, 0.0, 0.0] for px, py in L["plates"]]
         s.boss = Boss(*L["boss"]) if L["boss"] else None
@@ -333,7 +344,7 @@ class Game(Fizik):
             ty -= 1
         b.y, b.vy = float(ty * T), 0.0
         s.state, s.land_t, s.landed = "land", 0.0, None
-        s.say(f"Bölüm {n}")
+        s.say(f"Bölüm {n}" + {"kolaylastir": "  -  düşmanlar zayıfladı", "zorlastir": "  -  düşmanlar güçlendi"}.get(oneri, ""))
 
     def say(s, text, t=2.0):
         s.msg, s.msg_t = text, t
@@ -398,7 +409,7 @@ class Game(Fizik):
                 if p.hp <= 0:
                     s.die()
                 return
-        p.hp -= max(1, round(dmg * (1 - p.defense)))
+        p.hp -= max(1, round(dmg * (1 - p.defense) * s.zorluk.deger))
         p.iframes, p.dash_t, p.stun, p.block_t = 0.9, 0, 0.25, -1.0
         p.b.vx = 340 if p.b.cx > sx else -340
         p.b.vy = -380
@@ -413,11 +424,15 @@ class Game(Fizik):
         if p.hp <= 0:
             s.die()
 
+    def log(s, sonuc):
+        s.kayit.ekle(s.level, s.deaths, s.lv_time, s.frames / max(0.01, s.lv_time), s.zorluk.deger, sonuc)
+
     def die(s):
         if s.god:
             s.p.hp = s.p.maxhp
             return
         s.state, s.dead_t = "dead", 2.5
+        s.deaths += 1
         s.ses("death")
         s.burst(s.p.b.cx, s.p.b.cy, (150, 30, 40), 40, 300, 5)
 
@@ -478,12 +493,13 @@ class Game(Fizik):
                 s.damage(o, 3, quiet=True)
         if pr.elem == "ice" or pr.chill:
             e.chill += 1
+            e.slow = SLOW_T
             if e.chill >= 2:
                 e.chill, e.stun, e.frozen = 0, max(e.stun, 1.0), 1.0
                 s.burst(e.b.cx, e.b.cy, (170, 230, 255), 12, 160)
 
     def status(s, e, dt):
-        e.frozen = max(0.0, e.frozen - dt)
+        e.frozen, e.slow = max(0.0, e.frozen - dt), max(0.0, e.slow - dt)
         if e.burn <= 0 and e.poison <= 0:
             return
         e.burn, e.poison = max(0.0, e.burn - dt), max(0.0, e.poison - dt)
@@ -607,7 +623,8 @@ class Game(Fizik):
             au = s.audio
             return [(f"Müzik: {'Açık' if au.music_on else 'Kapalı'}", "music"), (f"Efektler: {'Açık' if au.sfx_on else 'Kapalı'}", "sfx"),
                     (f"Ekran Sarsıntısı: {'Açık' if s.shake_on else 'Kapalı'}", "shake"),
-                    (f"Tam Ekran: {'Açık' if s.fullscreen else 'Kapalı'}", "fs"), ("Tuş Atama", "keys"),
+                    (f"Tam Ekran: {'Açık' if s.fullscreen else 'Kapalı'}", "fs"),
+                    (f"Uyarlanan Zorluk: {'Açık' if s.zorluk.acik else 'Kapalı'}", "adapt"), ("Tuş Atama", "keys"),
                     ("Sıfırlandı!" if s.time - s.reset_at < 1.5 else "Ayarları Sıfırla", "reset"), ("Geri", "back")]
         if s.state == "keys":
             return [(f"{l}: " + ("Tuşa bas..." if s.wait == a else s.keys.name(a)), "bind:" + a) for a, l, _ in ACTIONS] + \
@@ -624,8 +641,8 @@ class Game(Fizik):
         it = s.items()
         if s.state == "menu":
             return [(pygame.Rect(108, 234 + i * 56, 298, 42), lbl, act) for i, (lbl, act) in enumerate(it)]
-        step = 58 if len(it) <= 5 else 50 if len(it) == 6 else 44
-        return [(pygame.Rect(W // 2 - 170, 220 + i * step, 340, min(42, step - 6)), lbl, act) for i, (lbl, act) in enumerate(it)]
+        step = 58 if len(it) <= 5 else 50 if len(it) == 6 else 44 if len(it) == 7 else 40
+        return [(pygame.Rect(W // 2 - 170, (220 if len(it) < 8 else 200) + i * step, 340, min(42, step - 6)), lbl, act) for i, (lbl, act) in enumerate(it)]
 
     def do(s, act):
         p = s.p
@@ -635,7 +652,11 @@ class Game(Fizik):
             s.intro, s.state = Intro(s), "intro"
         elif act == "settings":
             s.set_from, s.state, s.sel = "pause" if s.state == "pause" else "menu", "settings", 0
+        elif act == "adapt":
+            s.zorluk.acik = not s.zorluk.acik
         elif act == "quit":
+            if s.level and s.lv_time > 5:
+                s.log("birakti")
             pygame.quit()
             sys.exit()
         elif act == "music":
@@ -654,7 +675,7 @@ class Game(Fizik):
         elif act == "reset":
             if not s.audio.music_on:
                 s.audio.toggle_music()
-            s.audio.sfx_on, s.shake_on = True, True
+            s.audio.sfx_on, s.shake_on, s.zorluk.acik = True, True, True
             if s.fullscreen:
                 s.fullscreen = False
                 pygame.display.toggle_fullscreen()
@@ -670,7 +691,7 @@ class Game(Fizik):
             s.keys.reset()
             s.say("Tuşlar varsayılana döndü.", 1.5)
         elif act == "kback":
-            s.state, s.sel, s.wait = "settings", 4, None
+            s.state, s.sel, s.wait = "settings", 5, None
 
     def switch(s, d):
         p = s.p
@@ -925,14 +946,14 @@ class Game(Fizik):
         elif p.stun <= 0:
             if mv and p.atk_t <= 0:
                 p.facing = mv
-            spd = 270 * (0.35 if p.block_t >= 0 else 0.55 if p.atk_t > 0 and b.ground else 1) * (0.8 if p.kind == "hammer" else 1) * (0.6 if wet else 1) * (1.45 if p.spin_t > 0 else 1)
-            b.vx += (mv * spd - b.vx) * min(1, dt * (20 if b.ground else 12))
+            spd = RUN * (0.35 if p.block_t >= 0 else 0.55 if p.atk_t > 0 and b.ground else 1) * (0.8 if p.kind == "hammer" else 1) * (0.6 if wet else 1) * (1.45 if p.spin_t > 0 else 1)
+            b.vx += (mv * spd - b.vx) * min(1, dt * (ACC_GROUND if b.ground else ACC_AIR))
         if p.jbuf > 0 and p.coyote > 0:
-            b.vy, p.coyote, p.jbuf = -680, 0, 0
+            b.vy, p.coyote, p.jbuf = -JUMP, 0, 0
             s.burst(b.cx, b.y + b.h, (140, 140, 150), 6, 90, 3, 0)
             s.ses("jump")
         elif p.jbuf > 0 and p.djump and p.dash_t <= 0 and p.stun <= 0:
-            b.vy, p.djump, p.jbuf, p.flip_t = -600, False, 0, 0.35
+            b.vy, p.djump, p.jbuf, p.flip_t = -DJUMP, False, 0, 0.35
             s.rings.append([b.cx, b.y + b.h, 0.0])
             s.burst(b.cx, b.y + b.h, (255, 226, 130), 14, 200, 3, 0)
             s.ses("djump")
@@ -994,6 +1015,8 @@ class Game(Fizik):
             s.ses("boss")
         if not s.boss and b.ground and abs(b.cx - s.door_x * T - T / 2) < 26:
             s.state, s.desc_t, s.sel = "descend", 0.0, 0
+            s.log("bitti")
+            s.zorluk.danis({"bolum": s.level, "olum": s.deaths, "sure_sn": round(s.lv_time), "can": round(max(0, p.hp) / p.maxhp, 2)})
             b.vx = b.vy = 0.0
             s.ses("door")
 
@@ -1041,6 +1064,8 @@ class Game(Fizik):
             b.vx = 0
             if e.t <= 0:
                 e.state, e.cd = "patrol", 1.0
+        if e.slow > 0:
+            b.vx *= SLOW_K
         if e.leap and e.stun <= 0:
             b.vx = e.leap
         b.vx += e.kx
@@ -1339,6 +1364,7 @@ class Game(Fizik):
                 s.load_level(s.level + 1)
             else:
                 s.camp, s.state = Camp(s), "camp"
+                s.bekci.isit()
 
     def update_land(s, dt):
         b = s.p.b
@@ -2378,9 +2404,15 @@ class Game(Fizik):
         return "level"
 
     def run(s):
+        onceki = time.perf_counter()
         while True:
             dt = min(s.clock.tick(FPS) / 1000, 1 / 30)
             s.time += dt
+            simdi = time.perf_counter()
+            if s.state in ("play", "dead", "land"):
+                s.lv_time += simdi - onceki
+                s.frames += 1
+            onceki = simdi
             for ev in pygame.event.get():
                 if ev.type == pygame.QUIT:
                     s.do("quit")
@@ -2406,7 +2438,7 @@ def crash_report():
 
 if __name__ == "__main__":
     try:
-        Game().run()
+        Game(" ".join(sys.argv[2:]) if sys.argv[1:2] == ["--oyuncu"] else None).run()
     except SystemExit:
         raise
     except BaseException:
