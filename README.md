@@ -15,19 +15,52 @@ pip install -r requirements.txt
 python macera.py
 ```
 
+### Zaman Bekçisi için yerel model (isteğe bağlı)
+
+Market odasındaki Eski Zaman Bekçisi, bilgisayarda çalışan bir dil modeliyle cevap verir. [Ollama](https://ollama.com) kurulduktan sonra bir kez:
+
+```
+ollama pull qwen2.5:3b
+```
+
+Ollama yoksa oyun yine çalışır; Bekçi modelsiz, bilgi tabanından alıntıyla cevap verir. Başka model denemek için `CHRONO_MODEL` ortam değişkeni kullanılır.
+
+### Testler, değerlendirme, paketleme
+
+| Komut | Ne yapar |
+|---|---|
+| `python -m unittest` | Otomatik testler |
+| `python degerlendirme/degerlendir.py` | Bekçi'yi 30 soruyla değerlendirir, `sonuclar.md` yazar |
+| `python degerlendirme/kare_hizi.py` | Kare süresini pencere açmadan ölçer (`--pencere` ile gerçek pencerede) |
+| `Oyun Testi.bat` | Oyunu test eden kişinin adıyla açar; bölüm, ölüm, süre ve FPS kaydeder |
+| `paketle.bat` | `dist/ChronoKingdom.exe` dosyasını üretir |
+
 ## Kullanılan teknolojiler
 
 | Araç | Ne için |
 |---|---|
 | Python 3 | Bütün oyun kodu |
-| pygame-ce | Pencere, çizim, ses, klavye/fare |
+| pygame-ce 2.5.8 | Pencere, çizim, ses, klavye/fare |
+| Ollama + qwen2.5:3b | Zaman Bekçisi'nin cevapları ve zorluk önerisi (yerel, isteğe bağlı) |
+| SQLite (Python içinde) | Oyun testi kayıtları |
 | PyInstaller | Oyunu tek bir `.exe` dosyasına çevirmek için (bu klasörde gerekli değil) |
 
 ## Dosya yapısı
 
 | Dosya | Görevi |
 |---|---|
-| `macera.py` | Ana dosya: oyun döngüsü, fizik, çarpışma, oyuncu, düşmanlar, boss, bölüm üretimi, kamera, ışıklandırma, arayüz |
+| `macera.py` | Ana dosya: oyun döngüsü, savaş, düşman ve boss davranışı, kamera, ışıklandırma, arayüz |
+| `ayarlar.py` | Sabitler: fizik değerleri, silahlar, fiyatlar, düşman canları |
+| `fizik.py` | Hareket ve çarpışma |
+| `bolum.py` | Bölüm üretimi |
+| `oyuncu.py`, `varliklar.py` | Oyuncu; düşman, boss ve mermi sınıfları |
+| `arama.py` | Bilgi tabanında TF-IDF arama |
+| `bekci.py` | Eski Zaman Bekçisi: arama + yerel model, ayrı iş parçacığında |
+| `zorluk.py` | Zorluk ajanı: model önerir, kod sınırlar içinde uygular |
+| `kayit.py` | Oyun testi kayıtları (SQLite) |
+| `bilgi_tabani/` | Bekçi'nin 19 kısa belgesi |
+| `tests/` | Otomatik testler |
+| `degerlendirme/` | 30 soruluk değerlendirme ve kare hızı ölçümü |
 | `intro.py` | Açılış hikayesi ve diyalog kutuları |
 | `kamp.py` | Bölümler arası market odası: alışveriş, yürüme, giriş animasyonu |
 | `envanter.py` | Envanter ekranı |
@@ -57,6 +90,8 @@ python macera.py
 - **Oklar:** Normal, Ateş, Buz, Zehir, Elektrik.
 - **Gelişim:** Deneyim puanı ve seviye atlama, altın, market, zırh parçaları, can ve mana iksirleri.
 - **Boss (Chronos):** Hücum, sıçrama, enerji topları, zamanı durdurma; yenilince kristale dönüşür, 3 vuruşla kırılmazsa zamanı geri sarar; ölünce ara sahne oynar.
+- **Eski Zaman Bekçisi:** Market odasındaki kristale yaklaşıp E'ye basınca oyun hakkında soru sorulur. Yalnız bilgi tabanından cevap verir, bulamazsa "Bunu bilmiyorum" der.
+- **Uyarlanan zorluk:** Bölüm sonunda ölüm sayısı ve kalan cana göre düşman canı ve hasarı 0,1'lik adımlarla (0,7–1,3 arası) değişir. Ayarlardan kapatılabilir.
 - **Görsel:** Dinamik ışıklandırma, parçacıklar, ekran sarsıntısı, paralaks arka plan.
 - **Ses:** Bütün müzik ve efektler kodla sentezlendi (`sfx.py`).
 
@@ -86,6 +121,21 @@ Oyun sırasında **Enter**'a basın, kodu yazın ve tekrar **Enter**'a basın. B
 | `olumsuzluk` | Ölümsüzlüğü açar/kapatır |
 | Eşya adı | O eşyayı verir: `Can İksiri`, `Mana İksiri`, `Kırmızı Kılıç`, `Savaşın Kudreti`, `Yay`, `Aslanın Yayı`, `Buzun Yayı`, `Kraliyet Sancağı`, `Ateş Oku`, `Buz Oku`, `Zehir Oku`, `Elektrik Oku`, `Demir Miğfer`, `Demir Göğüslük`, `Demir Eldiven`, `Demir Çizme` |
 
-## Görseller hakkında
+## Kaynaklar ve lisans
 
-`assets/` klasöründeki görseller yalnızca bu oyun için kullanılmaktadır. Lütfen görselleri ayrıca dağıtmayın veya başka projelerde kullanmayın.
+| Varlık | Kaynak | Lisans / kullanım |
+|---|---|---|
+| Karakterler: Wade, prenses, satıcı, Chronos (`wade`, `canli`, `chronos`, `ana_kotu`) | Taslaklar Yağız Çimtay'a ait, Claude yardımıyla çizildi | Proje sahibine ait, izinsiz dağıtılamaz |
+| Düşmanlar (`moblar`, `lav_moblar`) | Aynı | Aynı |
+| Sahne ve bölüm görselleri (`market_oda`, `chronos_sahne`, `dalis`, `lav`, `menu`) | Aynı | Aynı |
+| Silah simgeleri, prenses ve kalp simgesi (`assets/*.png`, `kalp.ico`) | Aynı | Aynı |
+| Zemin, duvar, arka plan, parçacıklar | Kodla çizilir (`tiles.py`, `magara.py`, `lav.py`, `yeni_stil.py`) | Proje kodunun parçası |
+| Yazı tipi | Kodla tanımlı (`pixfont.py`) | Proje kodunun parçası |
+| Müzik ve ses efektleri | Kodla sentezlenir (`sfx.py`), hazır ses dosyası kullanılmadı | Proje kodunun parçası |
+| pygame-ce | pygame-community | LGPL |
+| Ollama | ollama.com | MIT |
+| qwen2.5:3b modeli | Alibaba Cloud (Qwen) | [Qwen Research License](https://ollama.com/library/qwen2.5:3b/blobs/b5c0e5cf74cf): yalnız ticari olmayan kullanım. Depoda yer almaz, kullanıcı indirir |
+
+## Yapay zekâ kullanım beyanı
+
+Bu projede yapay zekâ aracı olarak Claude (Anthropic) kullanıldı. **Kod:** oyunun kodu, testler ve değerlendirme betikleri Claude yardımıyla yazıldı. **Görseller:** taslaklar öğrenciye aittir, son çizimler Claude yardımıyla yapıldı. **Sesler:** hazır ses ya da ses üreten bir yapay zekâ kullanılmadı; sesleri, Claude yardımıyla yazılan `sfx.py` kodla üretir. **Belgeler:** README, bilgi tabanı ve final raporu Claude yardımıyla hazırlandı. Oyunun içinde ayrıca yerel bir dil modeli (qwen2.5:3b) çalışır; yalnız Zaman Bekçisi'nin cevapları ve zorluk önerisi için kullanılır.
