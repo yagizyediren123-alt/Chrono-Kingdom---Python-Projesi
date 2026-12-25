@@ -2405,6 +2405,7 @@ class Game(Fizik):
 
     def run(s):
         onceki = time.perf_counter()
+        s.bekci.isit()
         while True:
             dt = min(s.clock.tick(FPS) / 1000, 1 / 30)
             s.time += dt
