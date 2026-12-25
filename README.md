@@ -35,6 +35,12 @@ Ollama yoksa oyun yine çalışır; Bekçi modelsiz, bilgi tabanından alıntıy
 | `Oyun Testi.bat` | Oyunu test eden kişinin adıyla açar; bölüm, ölüm, süre ve FPS kaydeder |
 | `paketle.bat` | `dist/ChronoKingdom.exe` dosyasını üretir |
 
+## Rapor ve video
+
+- [Final raporu](teslim/Final_Raporu.docx)
+- [Literatür taraması](teslim/Literatur_Taramasi.docx)
+- [Oynanış videosu](teslim/Oynanis_Videosu.mp4): oyunun kendi koduyla, otomatik bir oynatıcıyla kaydedildi
+
 ## Kullanılan teknolojiler
 
 | Araç | Ne için |
